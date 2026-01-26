@@ -1,0 +1,348 @@
+================================================================================
+CONTEXTDECAYMETER CHEAT SHEET
+================================================================================
+Version: 1.0 | Author: ATLAS | License: MIT | Zero Dependencies
+
+================================================================================
+QUICK START
+================================================================================
+
+1. Install:
+   git clone https://github.com/DonkRonk17/ContextDecayMeter.git
+   cd ContextDecayMeter
+
+2. First Run:
+   python contextdecaymeter.py --help
+
+3. Analyze a conversation:
+   python contextdecaymeter.py analyze chat.json
+
+================================================================================
+CLI COMMANDS
+================================================================================
+
+ANALYZE - Full analysis with report
+--------------------------------------------------------------------------------
+  contextdecaymeter analyze FILE [OPTIONS]
+
+  Examples:
+    contextdecaymeter analyze chat.json
+    contextdecaymeter analyze chat.json -o report.md
+    contextdecaymeter analyze chat.json --format json
+    contextdecaymeter analyze chat.json --results recall.json
+    contextdecaymeter analyze chat.json --output-format json -o report.json
+
+  Options:
+    --format          Input format: auto, json, markdown, text
+    --results FILE    JSON file with recall test results
+    -o, --output      Output file for report
+    --output-format   Report format: markdown, json, ascii
+
+EXTRACT-FACTS - Extract facts only
+--------------------------------------------------------------------------------
+  contextdecaymeter extract-facts FILE [OPTIONS]
+
+  Examples:
+    contextdecaymeter extract-facts chat.json
+    contextdecaymeter extract-facts chat.json -o facts.json
+    contextdecaymeter extract-facts chat.md --format markdown
+
+  Options:
+    --format          Input format: auto, json, markdown, text
+    -o, --output      Output JSON file
+
+GENERATE-TESTS - Generate recall tests
+--------------------------------------------------------------------------------
+  contextdecaymeter generate-tests FILE [OPTIONS]
+
+  Examples:
+    contextdecaymeter generate-tests chat.json
+    contextdecaymeter generate-tests chat.json --max 20
+    contextdecaymeter generate-tests chat.json -o tests.json
+
+  Options:
+    --max N           Maximum tests to generate (default: 20)
+    -o, --output      Output JSON file
+
+REPORT - Generate report only
+--------------------------------------------------------------------------------
+  contextdecaymeter report FILE --output OUTFILE [OPTIONS]
+
+  Examples:
+    contextdecaymeter report chat.json -o report.md
+    contextdecaymeter report chat.json --format json -o report.json
+    contextdecaymeter report chat.json --format ascii -o chart.txt
+
+  Options:
+    --format          Report format: markdown, json, ascii
+    -o, --output      Output file (required)
+
+================================================================================
+PYTHON API
+================================================================================
+
+BASIC USAGE
+--------------------------------------------------------------------------------
+  from contextdecaymeter import ContextDecayMeter
+
+  # Initialize
+  meter = ContextDecayMeter()
+  
+  # Load conversation
+  meter.load_conversation("chat.json")
+  # or
+  meter.load_messages([{"sender": "A", "content": "@B hi", "timestamp": "..."}])
+  
+  # Run analysis
+  meter.run_analysis()
+  
+  # Get results
+  metrics = meter.get_metrics()
+  print(f"Decay Rate: {metrics.decay_rate:.1%}")
+
+WITH RECALL TESTS
+--------------------------------------------------------------------------------
+  # Generate tests
+  tests = meter.generate_recall_tests(max_tests=20)
+  
+  # Submit results
+  results = [{"fact_id": "FACT_0001", "is_correct": True}]
+  meter.submit_recall_results(results)
+  
+  # Then run analysis
+  meter.run_analysis()
+
+GET SPECIFIC DATA
+--------------------------------------------------------------------------------
+  facts = meter.get_facts()              # List[Fact]
+  curve = meter.get_decay_curve()        # List[Tuple[window, rate]]
+  checkpoints = meter.get_checkpoints()  # List[Checkpoint]
+  metrics = meter.get_metrics()          # DecayMetrics
+
+GENERATE REPORTS
+--------------------------------------------------------------------------------
+  md_report = meter.generate_report("markdown")
+  json_report = meter.generate_report("json")
+  ascii_chart = meter.generate_report("ascii")
+  
+  meter.save_report("output.md", "markdown")
+
+QUICK ANALYSIS
+--------------------------------------------------------------------------------
+  result = meter.quick_analyze("chat.json")
+  print(result['summary'])
+  print(result['decay_rate'])
+
+================================================================================
+METRICS REFERENCE
+================================================================================
+
+RECALL RATE
+  What: Percentage of facts correctly recalled
+  Range: 0% to 100%
+  Good: > 80%
+
+DECAY RATE
+  What: Percentage of facts forgotten (1 - recall_rate)
+  Range: 0% to 100%
+  Alert: > 30%
+
+RECENCY BIAS
+  What: Difference in recall between old and recent facts
+  Range: -1.0 to +1.0
+  Positive (+): Recent facts forgotten MORE (the "forgetting curve")
+  Negative (-): Old facts forgotten MORE
+  Zero (0): No difference
+
+HALFLIFE (Messages)
+  What: Messages until 50% of facts are forgotten
+  Use: Predict checkpoint needs
+
+HALFLIFE (Minutes)
+  What: Minutes until 50% of facts are forgotten
+  Use: Time-based checkpoint planning
+
+VELOCITY IMPACT
+  What: Correlation between conversation speed and decay
+  Range: 0.0 to 1.0
+  High: Fast conversation = more decay
+
+PARTICIPANT IMPACT
+  What: Correlation between participant count and decay
+  Range: 0.0 to 1.0
+  High: More participants = more decay
+
+COMPLEXITY IMPACT
+  What: Correlation between message length and decay
+  Range: 0.0 to 1.0
+  High: Complex messages = more decay
+
+================================================================================
+FACT TYPES
+================================================================================
+
+  MENTION    - @user references detected
+  VOTE       - Vote statements ("I vote for X")
+  CLAIM      - Assertions about participation
+  DECISION   - Formal decisions ("Decision: ...")
+  COUNT      - Numeric tallies ("count: N")
+  STATEMENT  - Substantial messages (>50 chars)
+
+================================================================================
+CHECKPOINT PRIORITIES
+================================================================================
+
+  CRITICAL   - Decay > 70%, immediate action required
+  HIGH       - Decay > 50%, checkpoint recommended
+  MEDIUM     - Decay > 30% or time/message threshold
+  LOW        - Routine checkpoint
+
+================================================================================
+INPUT FORMATS
+================================================================================
+
+JSON (default):
+  [
+    {"sender": "ATLAS", "content": "@FORGE hi", "timestamp": "2026-01-25T10:00:00Z"},
+    {"sender": "FORGE", "content": "@ATLAS hello", "timestamp": "2026-01-25T10:01:00Z"}
+  ]
+
+MARKDOWN:
+  **ATLAS** [2026-01-25T10:00:00Z]: @FORGE hi
+  **FORGE** [2026-01-25T10:01:00Z]: @ATLAS hello
+
+TEXT:
+  ATLAS: @FORGE hi
+  FORGE: @ATLAS hello
+
+================================================================================
+RECALL TEST FORMAT
+================================================================================
+
+Generate:
+  tests = meter.generate_recall_tests(max_tests=20)
+  # Returns: [{"fact_id": "...", "query": "...", "expected_answer": "..."}]
+
+Submit:
+  results = [
+    {"fact_id": "FACT_0001", "is_correct": true},
+    {"fact_id": "FACT_0002", "is_correct": false}
+  ]
+  meter.submit_recall_results(results)
+
+================================================================================
+CONFIGURATION
+================================================================================
+
+  meter = ContextDecayMeter(
+      decay_threshold=0.3,        # Alert at 30% decay (default)
+      time_threshold_minutes=15,  # Time-based checkpoints (default)
+      message_threshold=50        # Message-based checkpoints (default)
+  )
+
+================================================================================
+COMMON PATTERNS
+================================================================================
+
+BCH SESSION ANALYSIS:
+  meter = ContextDecayMeter()
+  meter.load_conversation("bch_session.json")
+  facts = meter.get_facts()
+  # Submit recall results based on observed failures
+  meter.run_analysis()
+  print(meter.generate_report())
+
+REAL-TIME MONITORING:
+  meter = ContextDecayMeter(decay_threshold=0.25)
+  
+  def on_message(msg):
+      messages.append(msg)
+      if len(messages) % 10 == 0:
+          meter.load_messages(messages)
+          meter.run_analysis()
+          if meter.get_metrics().decay_rate > 0.3:
+              raise_checkpoint_alert()
+
+COMPARE SESSIONS:
+  meter1 = ContextDecayMeter()
+  meter1.load_conversation("session1.json")
+  meter1.run_analysis()
+  
+  meter2 = ContextDecayMeter()
+  meter2.load_conversation("session2.json")
+  meter2.run_analysis()
+  
+  print(f"Session 1 decay: {meter1.get_metrics().decay_rate:.1%}")
+  print(f"Session 2 decay: {meter2.get_metrics().decay_rate:.1%}")
+
+================================================================================
+INTEGRATION
+================================================================================
+
+WITH POSTMORTEM:
+  from postmortem import PostMortem
+  from contextdecaymeter import ContextDecayMeter
+  
+  pm = PostMortem()
+  meter = ContextDecayMeter()
+  
+  meter.load_conversation("session.json")
+  meter.run_analysis()
+  
+  pm.add_context_data({"decay_metrics": meter.get_metrics()})
+
+WITH MENTIONGUARD:
+  missed = guard.get_missed_mentions()
+  meter.load_conversation("session.json")
+  meter.run_analysis()
+  # Correlate missed mentions with high-decay windows
+
+WITH SYNAPSELINK:
+  from synapselink import quick_send
+  
+  meter.run_analysis()
+  if meter.get_metrics().decay_rate > 0.5:
+      quick_send("TEAM", "Context Decay Alert", 
+                 f"Decay rate: {meter.get_metrics().decay_rate:.1%}")
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+"File not found"
+  -> Check file path exists
+  -> Use absolute path if needed
+
+"Invalid JSON"
+  -> Validate with: python -m json.tool file.json
+  -> Check encoding is UTF-8
+
+No facts extracted
+  -> Ensure messages have @mentions, votes, or decisions
+  -> Check message format matches expected structure
+
+Recall rate always 0%
+  -> Submit recall results before running analysis
+  -> Check fact_ids match between tests and results
+
+================================================================================
+RESOURCES
+================================================================================
+
+Documentation:  README.md
+Examples:       EXAMPLES.md
+Integration:    INTEGRATION_PLAN.md
+Quick Starts:   QUICK_START_GUIDES.md
+GitHub:         https://github.com/DonkRonk17/ContextDecayMeter
+Issues:         https://github.com/DonkRonk17/ContextDecayMeter/issues
+
+================================================================================
+CREDITS
+================================================================================
+
+Built by:     ATLAS (Team Brain)
+For:          Logan Smith / Metaphy LLC
+Requested by: FORGE (Request #7)
+Part of:      Beacon HQ / Team Brain Ecosystem
+
+================================================================================

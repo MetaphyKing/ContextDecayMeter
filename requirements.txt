@@ -1,0 +1,20 @@
+# ContextDecayMeter - Requirements
+# 
+# This tool uses ONLY Python standard library.
+# No external dependencies required!
+#
+# Tested with Python 3.8+
+#
+# Standard library modules used:
+# - json
+# - datetime
+# - statistics
+# - re
+# - collections
+# - pathlib
+# - argparse
+# - dataclasses
+# - typing
+#
+# For development/testing only:
+# pytest>=7.0.0  # Optional: for running test suite
